@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Silben verbinden – der Körper</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; line-height: 1.35; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    .card { border: 1px solid #ddd; border-radius: 16px; padding: 14px; max-width: 980px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 10px; }
+    button { padding: 10px 12px; border: 1px solid #999; border-radius: 12px; background: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    select { padding: 8px 10px; border: 1px solid #bbb; border-radius: 10px; }
+    .pill { display:inline-flex; align-items:center; gap:8px; border:1px solid #ddd; border-radius:999px; padding:6px 10px; font-size:12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    .big { font-size: 26px; }
+    .hint { font-size: 12px; color: #444; margin-top: 8px; }
+    .box { border: 1px solid #eee; border-radius: 14px; padding: 12px; background: #fafafa; margin-top: 10px; }
+    .tiles { display:flex; flex-wrap:wrap; gap:10px; margin-top: 10px; }
+    .tile { user-select:none; border: 1px solid #ddd; border-radius: 999px; padding: 10px 14px; font-size: 20px; background: #fff; cursor:pointer; }
+    .tile.used { opacity: .45; cursor:not-allowed; text-decoration: line-through; }
+    .status { font-size: 14px; }
+    .ok { color: #2e7d32; font-weight: 700; }
+    .bad { color: #c62828; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>Silben verbinden – der Körper</h1>
+
+  <div class="card">
+    <div class="box"><b>Finde das Wort.</b> Klicke die Silben in der richtigen Reihenfolge. Dann klicke <b>Hören</b>.</div>
+
+    <div class="row" style="margin-top:10px;">
+      <button id="new">Neue Runde</button>
+      <button id="hear">Hören</button>
+      <button id="undo">Zurück</button>
+      <button id="clear">Löschen</button>
+
+      <span class="pill">Wort: <span id="idx" class="mono">1</span>/8</span>
+      <span class="pill">Richtig: <span id="score" class="mono">0</span>/8</span>
+
+      <span class="pill">Stimme:
+        <select id="voice"></select>
+      </span>
+    </div>
+
+    <div class="box">
+      <div class="status" id="status"></div>
+      <div class="big mono" id="build"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="hint">Tipp: <span class="mono">Enter</span> = prüfen (wenn fertig), <span class="mono">Backspace</span> = zurück.</div>
+    </div>
+
+    <div class="hint">Offline: Datei im Browser öffnen (Chrome/Edge empfohlen).</div>
+  </div>
+
+<script>
+(() => {
+  const ALL = [{"phrase": "der Kopf", "syll": ["der", "Kopf"]}, {"phrase": "das Auge", "syll": ["das", "Au", "ge"]}, {"phrase": "die Nase", "syll": ["die", "Na", "se"]}, {"phrase": "der Hals", "syll": ["der", "Hals"]}, {"phrase": "das Haar", "syll": ["das", "Haar"]}, {"phrase": "das Ohr", "syll": ["das", "Ohr"]}, {"phrase": "die Schulter", "syll": ["die", "Schul", "ter"]}, {"phrase": "der Ellbogen", "syll": ["der", "Ell", "bo", "gen"]}, {"phrase": "die Brust", "syll": ["die", "Brust"]}, {"phrase": "der Arm", "syll": ["der", "Arm"]}, {"phrase": "die Hand", "syll": ["die", "Hand"]}, {"phrase": "der Finger", "syll": ["der", "Fin", "ger"]}, {"phrase": "der Daumen", "syll": ["der", "Dau", "men"]}, {"phrase": "das Bein", "syll": ["das", "Bein"]}, {"phrase": "der Fuss", "syll": ["der", "Fuss"]}, {"phrase": "die Zehe", "syll": ["die", "Ze", "he"]}, {"phrase": "das Knie", "syll": ["das", "Knie"]}, {"phrase": "der Bauch", "syll": ["der", "Bauch"]}, {"phrase": "der Rücken", "syll": ["der", "Rü", "cken"]}, {"phrase": "der Zahn", "syll": ["der", "Zahn"]}];
+
+  const $ = (id) => document.getElementById(id);
+  const tilesEl = $("tiles");
+  const buildEl = $("build");
+  const statusEl = $("status");
+  const idxEl = $("idx");
+  const scoreEl = $("score");
+  const voiceEl = $("voice");
+
+  let round = [];
+  let current = 0;
+  let chosen = [];
+  let tileParts = [];
+  let used = [];
+  let score = 0;
+  let voiceList = [];
+
+  function pickVoices() {
+    const voices = window.speechSynthesis?.getVoices?.() || [];
+    const german = voices.filter(v => (v.lang || "").toLowerCase().startsWith("de"));
+    const list = german.length ? german : voices;
+    voiceEl.innerHTML = "";
+    list.forEach((v, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = `${v.name} (${v.lang})`;
+      voiceEl.appendChild(opt);
+    });
+    return list;
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "de-DE";
+    u.rate = 0.70;
+    const vi = Number(voiceEl.value || "0");
+    if (voiceList[vi]) u.voice = voiceList[vi];
+    window.speechSynthesis.speak(u);
+  }
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function newRound() {
+    window.speechSynthesis?.cancel?.();
+    score = 0;
+    scoreEl.textContent = "0";
+    current = 0;
+    const pool = shuffle([...ALL]);
+    round = pool.slice(0, 8);
+    loadWord();
+  }
+
+  function loadWord() {
+    chosen = [];
+    statusEl.textContent = "";
+    const item = round[current];
+    idxEl.textContent = String(current + 1);
+
+    const correct = item.syll.slice();
+    const distractorPool = [];
+    ALL.forEach(w => w.syll.forEach(s => distractorPool.push(s)));
+    const filtered = distractorPool.filter(s => !correct.includes(s));
+    shuffle(filtered);
+    const distractors = filtered.slice(0, Math.min(2, filtered.length));
+
+    tileParts = shuffle(correct.concat(distractors));
+    used = tileParts.map(_ => false);
+
+    render();
+    updateBuild();
+  }
+
+  function render() {
+    tilesEl.innerHTML = "";
+    tileParts.forEach((t, i) => {
+      const b = document.createElement("button");
+      b.className = "tile";
+      b.type = "button";
+      b.textContent = t;
+      b.dataset.i = String(i);
+      b.addEventListener("click", () => onTile(i));
+      tilesEl.appendChild(b);
+    });
+  }
+
+  function onTile(i) {
+    if (used[i]) return;
+    used[i] = true;
+    chosen.push(i);
+    updateTilesUI();
+    updateBuild();
+    autoCheckIfComplete();
+  }
+
+  function updateTilesUI() {
+    const buttons = tilesEl.querySelectorAll(".tile");
+    buttons.forEach(btn => {
+      const i = Number(btn.dataset.i);
+      btn.classList.toggle("used", used[i]);
+      btn.disabled = used[i];
+    });
+  }
+
+  function buildTextFromChosen() {
+    const seq = chosen.map(i => tileParts[i]);
+    if (!seq.length) return "";
+    const first = seq[0];
+    const articles = new Set(["der","die","das"]);
+    if (articles.has(first) && seq.length > 1) {
+      return first + " " + seq.slice(1).join("");
+    }
+    return seq.join("");
+  }
+
+  function updateBuild() {
+    buildEl.textContent = buildTextFromChosen();
+  }
+
+  function clearAll() {
+    used = used.map(_ => false);
+    chosen = [];
+    statusEl.textContent = "";
+    updateTilesUI();
+    updateBuild();
+  }
+
+  function undo() {
+    if (!chosen.length) return;
+    const last = chosen.pop();
+    used[last] = false;
+    statusEl.textContent = "";
+    updateTilesUI();
+    updateBuild();
+  }
+
+  function check() {
+    const item = round[current];
+    const expectedSeq = item.syll.slice();
+    const userSeq = chosen.map(i => tileParts[i]);
+
+    let ok = (userSeq.length === expectedSeq.length);
+    if (ok) {
+      for (let k=0; k<expectedSeq.length; k++) {
+        if (userSeq[k] !== expectedSeq[k]) { ok = false; break; }
+      }
+    }
+
+    if (ok) {
+      statusEl.innerHTML = `<span class="ok">Richtig.</span>`;
+      score += 1;
+      scoreEl.textContent = String(score);
+      speak(item.phrase);
+      setTimeout(() => {
+        if (current < round.length - 1) {
+          current += 1;
+          loadWord();
+        } else {
+          statusEl.innerHTML = `<span class="ok">Fertig.</span>`;
+        }
+      }, 700);
+    } else {
+      statusEl.innerHTML = `<span class="bad">Nicht richtig.</span>`;
+    }
+  }
+
+  function autoCheckIfComplete() {
+    const item = round[current];
+    if (chosen.length === item.syll.length) {
+      check();
+    }
+  }
+
+  $("new").addEventListener("click", newRound);
+  $("hear").addEventListener("click", () => {
+    const item = round[current];
+    speak(item.phrase);
+  });
+  $("undo").addEventListener("click", undo);
+  $("clear").addEventListener("click", clearAll);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace") { e.preventDefault(); undo(); }
+    if (e.key === "Enter") { e.preventDefault(); check(); }
+  });
+
+  try {
+    if ("speechSynthesis" in window) {
+      voiceList = pickVoices();
+      if (window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = () => { voiceList = pickVoices(); };
+      }
+    } else {
+      $("hear").disabled = true;
+    }
+    newRound();
+  } catch (e) {
+    statusEl.textContent = "Bitte Datei herunterladen und im Browser öffnen.";
+  }
+})();
+</script>
+</body>
+</html>

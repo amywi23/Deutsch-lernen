@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kommas setzen (B1) – Generator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 24px; line-height: 1.4; }
+    h1 { font-size: 20px; margin: 0 0 10px; }
+    .card { border: 1px solid #ddd; border-radius: 16px; padding: 14px; max-width: 980px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom: 10px; }
+    button { padding: 10px 12px; border: 1px solid #999; border-radius: 12px; background: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .pill { display:inline-flex; align-items:center; gap:8px; border:1px solid #ddd; border-radius:999px; padding:6px 10px; font-size:12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+    .hint { font-size: 12px; color: #444; margin: 8px 0 0; }
+    .text { margin-top: 10px; font-size: 18px; }
+    .tok { display:inline; }
+    .sep { display:inline-block; width: 18px; height: 18px; line-height: 16px; text-align:center;
+           border: 1px solid #ddd; border-radius: 6px; margin: 0 2px; cursor:pointer; user-select:none; font-size: 14px; }
+    .sep.on { background: #fff3cd; border-color: #f1c40f; }
+    .sep.good { background: #e8f5e9; border-color: #2e7d32; }
+    .sep.bad { background: #ffebee; border-color: #c62828; }
+    .sep.neutral { background:#f7f7f7; }
+    .muted { color: #666; }
+    .solution { display:none; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #ddd; }
+    .footer { margin-top: 10px; font-size: 12px; color: #555; }
+    .warn { margin-top: 10px; font-size: 12px; padding: 10px 12px; border: 1px solid #f1c40f; background: #fffbe6; border-radius: 12px; display:none; }
+  </style>
+</head>
+<body>
+  <h1>Kommas setzen (B1) – Generator</h1>
+
+  <div class="card">
+    <div class="row">
+      <button id="new">Neuer Text</button>
+      <button id="check">Prüfen</button>
+      <button id="reset">Reset</button>
+      <button id="show">Lösung anzeigen</button>
+      <span class="pill">Text: <span id="idx" class="mono">1</span>/<span id="total" class="mono">1</span></span>
+      <span class="pill">Richtig: <span id="ok" class="mono">0</span></span>
+      <span class="pill">Falsch: <span id="bad" class="mono">0</span></span>
+      <span class="pill">Punkte: <span id="score" class="mono">0</span>/<span id="max" class="mono">0</span></span>
+    </div>
+
+    <div class="hint">
+      Aufgabe: Klicke zwischen den Wörtern auf die kleinen Kästchen, um ein Komma zu setzen oder zu entfernen.
+      Setze Kommas bei Nebensätzen (z.B. <span class="mono">weil</span>, <span class="mono">wenn</span>, <span class="mono">obwohl</span>, <span class="mono">dass</span>),
+      bei Relativsätzen (<span class="mono">die ...</span>) und bei <span class="mono">um ... zu</span>.
+    </div>
+
+    <div id="warn" class="warn"></div>
+
+    <div id="exercise" class="text" aria-live="polite"></div>
+
+    <div id="solution" class="solution">
+      <div class="muted">Lösungstext:</div>
+      <div id="solutionText" class="text"></div>
+    </div>
+
+    <div class="footer">Offline: Datei direkt im Browser öffnen (Chrome/Edge empfohlen).</div>
+  </div>
+
+<script>
+(() => {
+  const TEXTS = ["Viele Menschen arbeiten heute im Homeoffice, weil sie Zeit sparen wollen. Wenn die Technik gut funktioniert, können sie konzentriert bleiben, obwohl zu Hause oft etwas dazwischenkommt. Eine Freundin von mir, die in einer Bank arbeitet, sagt, dass sie produktiver ist, wenn sie morgens zuerst einen Plan schreibt. Danach beantwortet sie E-Mails, führt Telefonate und spricht mit Kolleginnen, die in anderen Städten wohnen. Trotzdem geht sie zweimal pro Woche ins Büro, um neue Projekte zu besprechen, und weil sie den direkten Austausch mag. Am Ende des Tages merkt sie, wie wichtig Pausen sind, denn ohne Bewegung wird sie schnell müde.", "Immer mehr Leute achten auf ihre Ernährung, weil sie sich fitter fühlen möchten. Wenn man im Alltag wenig Zeit hat, greift man schnell zu fertigem Essen, das oft viel Salz enthält. Eine Studentin, die nebenbei arbeitet, kocht am Wochenende vor, damit sie unter der Woche etwas Gesundes hat. Sie nimmt eine Dose mit, wenn sie morgens das Haus verlässt, und isst in der Pause. Obwohl sie gern Süßes mag, kauft sie nur selten Kuchen, weil sie ihre Ziele nicht vergessen will.", "Viele Jugendliche nutzen soziale Medien, um mit Freunden in Kontakt zu bleiben. Wenn sie etwas erleben, posten sie Fotos, damit andere sehen, was gerade passiert. Manche merken jedoch, dass sie unruhig werden, wenn sie lange keine Nachrichten bekommen. Ein Lehrer, der Medienkunde unterrichtet, erklärt, dass man Pausen braucht, damit das Gehirn sich erholen kann. Deshalb empfiehlt er, das Handy wegzulegen, wenn man lernt, und Benachrichtigungen auszuschalten.", "Wer eine neue Sprache lernt, macht am Anfang viele Fehler, was ganz normal ist. Wenn man regelmäßig übt, merkt man schnell, dass man immer mehr versteht. Eine Kollegin, die jeden Tag zehn Minuten liest, sagt, dass sie dadurch neue Wörter wiedererkennt, wenn sie später einen Film schaut. Sie schreibt auf, was ihr wichtig erscheint, und wiederholt die Liste am Wochenende. Obwohl sie manchmal müde ist, bleibt sie dran, weil sie ihr Ziel erreichen will.", "In einer Stadt, in der viele Menschen wohnen, ist der Verkehr oft laut. Wenn es wenige Bäume gibt, wird es im Sommer sehr heiß, sodass manche schlecht schlafen. Ein Nachbar, der im Viertel aktiv ist, sammelt Unterschriften, damit mehr Grünflächen entstehen. Er spricht mit der Verwaltung, obwohl es nicht immer einfach ist, und organisiert Treffen. Am Ende freuen sich viele, weil sich die Lebensqualität verbessert, wenn die Umgebung ruhiger wird.", "Viele Leute planen ihre Reisen online, weil es schnell geht. Wenn man verschiedene Angebote vergleicht, findet man oft einen besseren Preis. Eine Familie, die mit Kindern unterwegs ist, bucht früh, damit sie passende Zimmer bekommt. Sie liest Bewertungen, bevor sie sich entscheidet, und achtet darauf, ob es in der Nähe Spielplätze gibt. Obwohl spontan zu sein schön ist, ist Planung hilfreich, wenn man in der Hauptsaison reist.", "Wenn man in einer Gruppe arbeitet, ist es wichtig, dass alle zuhören. Ein Projekt, das gut organisiert ist, spart Zeit, weil Aufgaben klar verteilt sind. Eine Teamleiterin, die viel Erfahrung hat, fragt nach, ob jeder verstanden hat, was zu tun ist. Sie schreibt alles auf, damit niemand etwas vergisst, und setzt Termine. Trotzdem bleibt sie flexibel, wenn sich etwas ändert, und sucht gemeinsam nach Lösungen.", "Viele Menschen bewegen sich zu wenig, obwohl sie wissen, dass Sport gesund ist. Wenn das Wetter schlecht ist, bleibt man eher zu Hause, und die Motivation sinkt. Ein Freund von mir, der früher nie trainierte, geht jetzt zweimal pro Woche schwimmen, weil er Rückenprobleme hatte. Er merkt, dass er besser schläft, wenn er sich bewegt, und dass er mehr Energie hat. Deshalb nimmt er die Sporttasche mit, wenn er zur Arbeit fährt."];
+  const totalEl = document.getElementById("total");
+  const idxEl = document.getElementById("idx");
+  const exerciseEl = document.getElementById("exercise");
+  const solBox = document.getElementById("solution");
+  const solTextEl = document.getElementById("solutionText");
+  const warnEl = document.getElementById("warn");
+  const okEl = document.getElementById("ok");
+  const badEl = document.getElementById("bad");
+  const scoreEl = document.getElementById("score");
+  const maxEl = document.getElementById("max");
+
+  totalEl.textContent = String(TEXTS.length);
+
+  let tokens = [];
+  let correctPositions = new Set(); // comma after token index
+  const user = new Set();
+
+  function showWarn(msg) { warnEl.style.display = "block"; warnEl.textContent = msg; }
+  function clearWarn() { warnEl.style.display = "none"; warnEl.textContent = ""; }
+
+  function isPunct(t) { return t === "." || t === "?" || t === "!"; }
+
+  function tokenizeWithCommas(s) {
+    return s.match(/[A-Za-zÄÖÜäöüß0-9]+(?:-[A-Za-zÄÖÜäöüß0-9]+)?|,|[.?!]/g) || [];
+  }
+
+  function tokenizeNoCommas(s) {
+    const no = s.replace(/,/g, "");
+    return no.match(/[A-Za-zÄÖÜäöüß0-9]+(?:-[A-Za-zÄÖÜäöüß0-9]+)?|[.?!]/g) || [];
+  }
+
+  function compute(correct) {
+    const withC = tokenizeWithCommas(correct);
+    const noC = tokenizeNoCommas(correct);
+
+    const pos = new Set();
+    let studentIdx = -1;
+    for (const t of withC) {
+      if (t === ",") {
+        if (studentIdx >= 0) pos.add(studentIdx);
+      } else {
+        studentIdx += 1;
+      }
+    }
+    return { tokens: noC, positions: pos };
+  }
+
+  function toggle(pos, el) {
+    if (user.has(pos)) user.delete(pos);
+    else user.add(pos);
+    el.classList.remove("good","bad","neutral");
+    el.classList.add(user.has(pos) ? "on" : "neutral");
+    el.textContent = user.has(pos) ? "," : "·";
+  }
+
+  function render() {
+    exerciseEl.innerHTML = "";
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+
+      const sp = document.createElement("span");
+      sp.className = "tok";
+      sp.textContent = t;
+      exerciseEl.appendChild(sp);
+
+      if (i < tokens.length - 1) {
+        const next = tokens[i+1];
+        if (!isPunct(t) && !isPunct(next)) {
+          const sep = document.createElement("span");
+          sep.className = "sep " + (user.has(i) ? "on" : "neutral");
+          sep.textContent = user.has(i) ? "," : "·";
+          sep.dataset.pos = String(i);
+          sep.addEventListener("click", () => toggle(i, sep));
+          exerciseEl.appendChild(sep);
+        } else {
+          if (isPunct(t) && !isPunct(next)) {
+            exerciseEl.appendChild(document.createTextNode(" "));
+          }
+        }
+      }
+    }
+  }
+
+  function resetMarks() {
+    for (const el of exerciseEl.querySelectorAll(".sep")) {
+      el.classList.remove("good","bad");
+      el.classList.add(user.has(Number(el.dataset.pos)) ? "on" : "neutral");
+    }
+  }
+
+  function check() {
+    resetMarks();
+    let ok = 0, bad = 0;
+    const positions = new Set([...correctPositions, ...user]);
+    const max = positions.size;
+
+    for (const el of exerciseEl.querySelectorAll(".sep")) {
+      const p = Number(el.dataset.pos);
+      if (!positions.has(p)) continue;
+
+      const should = correctPositions.has(p);
+      const did = user.has(p);
+      if (should === did) {
+        ok += 1;
+        el.classList.remove("on","neutral");
+        el.classList.add("good");
+      } else {
+        bad += 1;
+        el.classList.remove("on","neutral");
+        el.classList.add("bad");
+      }
+      el.textContent = did ? "," : "·";
+    }
+
+    okEl.textContent = String(ok);
+    badEl.textContent = String(bad);
+    scoreEl.textContent = String(ok);
+    maxEl.textContent = String(max);
+  }
+
+  function resetOnly() {
+    user.clear();
+    okEl.textContent = "0";
+    badEl.textContent = "0";
+    scoreEl.textContent = "0";
+    maxEl.textContent = "0";
+    solBox.style.display = "none";
+    render();
+  }
+
+  function pickNewText() {
+    clearWarn();
+    const idx = Math.floor(Math.random() * TEXTS.length);
+    const correctText = TEXTS[idx];
+    idxEl.textContent = String(idx + 1);
+    solTextEl.textContent = correctText;
+
+    const out = compute(correctText);
+    tokens = out.tokens;
+    correctPositions = out.positions;
+
+    resetOnly();
+  }
+
+  document.getElementById("new").addEventListener("click", pickNewText);
+  document.getElementById("check").addEventListener("click", check);
+  document.getElementById("reset").addEventListener("click", resetOnly);
+  document.getElementById("show").addEventListener("click", () => {
+    solBox.style.display = solBox.style.display === "none" ? "block" : "none";
+  });
+
+  try {
+    totalEl.textContent = String(TEXTS.length);
+    pickNewText();
+  } catch (e) {
+    showWarn("Script wurde blockiert. Bitte Datei herunterladen und im Browser öffnen.");
+  }
+})();
+</script>
+</body>
+</html>
